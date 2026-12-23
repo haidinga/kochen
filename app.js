@@ -298,8 +298,15 @@ document.addEventListener("pointerdown", (ev) => {
     const ende = () => { g.removeEventListener("pointermove", zieh); z.classList.remove("zieht"); setze("ordnung", "gruppen", { v: [...w.children].map((x) => x.dataset.g) }); erneuere(); };
     g.addEventListener("pointermove", zieh); g.addEventListener("pointerup", ende, { once: true }); g.addEventListener("pointercancel", ende, { once: true });
 });
+/* Hell und dunkel, gemerkt je Gerät wie in der Kontrollbasis */
+const MODUS = "bergliacht-kochen-modus", istDunkel = () => document.documentElement.dataset.mode === "dark";
+function setzeModus(dunkel) {
+    if (dunkel) document.documentElement.dataset.mode = "dark"; else delete document.documentElement.dataset.mode;
+    try { localStorage.setItem(MODUS, dunkel ? "dark" : "light"); } catch (e) {}
+    $("meta[name=theme-color]").content = dunkel ? "#09090B" : "#2c2620"; $("#modus").setAttribute("aria-pressed", dunkel); const r = $("#modus-regler"); if (r) r.checked = dunkel;
+}
 function zeigeEinstellungen() {
-    oeffne(`${kopfzeile(person(ich).name, zugang ? "Angemeldet" : "Entwurf, gespeichert nur auf diesem Gerät")}<div class="bogen__inhalt"><button class="haken" data-a="nicht">${sym("ui_filter")}<span>Mögen wir nicht<br><small>${nichtListe().length || "Keine"} ${nichtListe().length === 1 ? "Zutat" : "Zutaten"}</small></span>${sym("ui_right")}</button><button class="haken" data-a="ordnung">${sym("ui_sort")}<span>Reihenfolge der Artikelgruppen<br><small>So wie die Abteilungen in eurem Geschäft</small></span>${sym("ui_right")}</button>${alle("weg").length ? `<button class="haken" data-a="weg-liste">${sym("ui_trash")}<span>Gelöschte Artikel<br><small>${alle("weg").length} ${alle("weg").length === 1 ? "Artikel" : "Artikel"}, antippen zum Zurückholen</small></span>${sym("ui_right")}</button>` : ""}<button class="haken" data-a="abmelden">${sym("ui_logout")}<span>${zugang ? "Abmelden" : "Person wechseln"}</span></button>${zugang ? "" : `<button class="haken" data-a="entwurf-neu">${sym("ui_trash")}<span>Entwurf zurücksetzen<br><small>Beispieldaten neu laden</small></span></button>`}</div>`, { name: "Einstellungen" });
+    oeffne(`${kopfzeile(person(ich).name, zugang ? "Angemeldet" : "Entwurf, gespeichert nur auf diesem Gerät")}<div class="bogen__inhalt"><label class="haken">${sym("ui_moon")}<span>Dunkler Modus<br><small>Nur auf diesem Handy</small></span><input class="regler" type="checkbox" role="switch" id="modus-regler" ${istDunkel() ? "checked" : ""}></label><button class="haken" data-a="nicht">${sym("ui_filter")}<span>Mögen wir nicht<br><small>${nichtListe().length || "Keine"} ${nichtListe().length === 1 ? "Zutat" : "Zutaten"}</small></span>${sym("ui_right")}</button><button class="haken" data-a="ordnung">${sym("ui_sort")}<span>Reihenfolge der Artikelgruppen<br><small>So wie die Abteilungen in eurem Geschäft</small></span>${sym("ui_right")}</button>${alle("weg").length ? `<button class="haken" data-a="weg-liste">${sym("ui_trash")}<span>Gelöschte Artikel<br><small>${alle("weg").length} ${alle("weg").length === 1 ? "Artikel" : "Artikel"}, antippen zum Zurückholen</small></span>${sym("ui_right")}</button>` : ""}<button class="haken" data-a="abmelden">${sym("ui_logout")}<span>${zugang ? "Abmelden" : "Person wechseln"}</span></button>${zugang ? "" : `<button class="haken" data-a="entwurf-neu">${sym("ui_trash")}<span>Entwurf zurücksetzen<br><small>Beispieldaten neu laden</small></span></button>`}</div>`, { name: "Einstellungen" });
 }
 
 /* Meldung mit Rückgängig */
@@ -314,7 +321,7 @@ const TUN = {
     reiter(b) { ansicht = b.dataset.id; suchtext = ""; $("#ansicht").innerHTML = ""; zeichne(); scrollTo(0, 0); },
     sync() { if (zugang) { zeigeStand("laeuft", "Lädt …"); sync(); } },
     zu() { const e = oben(); if (e.w && JSON.stringify(e.w) !== e.start) return frage("Änderungen verwerfen?", "Die Speise ist noch nicht gespeichert.", "Verwerfen", () => schliesse()); schliesse(); },
-    einstellungen: zeigeEinstellungen,
+    einstellungen: zeigeEinstellungen, modus() { setzeModus(!istDunkel()); },
     falten(b) { gefaltet = gefaltet === b.dataset.id ? "" : b.dataset.id; ansicht === "zuhause" ? zeichneHeim() : zeichneListe(); },
     "suche-leeren"() { suchtext = ""; $("#suche").value = ""; zeichneListe(); $("#suche").focus(); },
     drauf(b) { const war = daheim(b.dataset.n), k = kl(b.dataset.n), z1 = sichere("liste", k), z2 = sichere("zuhause", k), s = suchtext ? liesEingabe(suchtext) : { m: [] }; aufDieListe(b.dataset.n, s.m); if (suchtext) { suchtext = ""; $("#suche").value = ""; } kopf(); zeichneListe(); if (war) meldung(`${b.dataset.n} war als daheim eingetragen`, () => { z1(); z2(); }); },
@@ -394,7 +401,7 @@ document.addEventListener("input", (ev) => {
         else if (f.dataset.z) { const i = +f.dataset.i, z = e.w.zut[i]; if (f.dataset.z === "m") z.m = zahlAus(f.value); else if (f.dataset.z === "e") z.e = f.value; else { z.a = f.value; const l = $(`[data-treffer="${i}"]`, e.b), t = sucheArtikel(f.value).slice(0, 5); l.hidden = !t.length || t.some((a) => kl(a.n) === kl(f.value)); l.innerHTML = t.map((a) => `<button data-a="zut-wahl" data-i="${i}" data-n="${esc(a.n)}">${esc(a.n)}</button>`).join(""); } }
     }
 });
-document.addEventListener("change", async (ev) => { if (ev.target.id !== "sp-foto" || !ev.target.files[0]) return; const e = oben(); try { e.w.foto = await merkeFoto(await verkleinere(ev.target.files[0])); if (oben() === e) erneuere(); } catch (f) { meldung("Dieses Bild lässt sich nicht öffnen."); } });
+document.addEventListener("change", async (ev) => { if (ev.target.id === "modus-regler") return setzeModus(ev.target.checked); if (ev.target.id !== "sp-foto" || !ev.target.files[0]) return; const e = oben(); try { e.w.foto = await merkeFoto(await verkleinere(ev.target.files[0])); if (oben() === e) erneuere(); } catch (f) { meldung("Dieses Bild lässt sich nicht öffnen."); } });
 /* Lange drücken: Artikel öffnet Menge und Notiz, Speise das kleine Fenster. Der Klick beim Loslassen zählt danach nicht */
 let haltT, gehalten = 0;
 addEventListener("pointerdown", (ev) => {
@@ -434,7 +441,7 @@ function beispiel() {
 }
 async function starte(z, wer) {
     zugang = z; ich = wer; const da = ladeLokal(); gestartet = true; baueArtikel(); if (!z && !da) beispiel(); baueArtikel();
-    zeigeStand("", z ? "Gespeichert" : "Entwurf"); zeichne(); $("#schloss").classList.add("weg"); document.body.classList.remove("fest");
+    zeigeStand("", z ? "Gespeichert" : "Entwurf"); $("#modus").setAttribute("aria-pressed", istDunkel()); zeichne(); $("#schloss").classList.add("weg"); document.body.classList.remove("fest");
     if (z) { if (!da) zeigeStand("laeuft", "Lädt …"); await sync(); raeumeAuf(); }
 }
 function anmeldung() {
