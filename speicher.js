@@ -6,15 +6,19 @@
    plan    { id: { d: "2026-12-23", s: speiseId, p, l: 1 = Zutaten schon auf der Liste } }
    artikel { id: { n, k } }        eigene Artikel
    nicht   { "patrick|Champignons": { v: 1 | 0 } }
-   bereit  { patrick: { v: 1 } }   Liste „Mag ich nicht“ einmal ausgefüllt */
+   bereit  { patrick: { v: 1 } }   Liste „Mögen wir nicht“ einmal ausgefüllt
+   zuhause { "<artikel klein>": { n } }        haben wir daheim, steht dann nie gleichzeitig auf der Liste
+   ordnung { gruppen: { v: ["obst", …] } }     Reihenfolge der Artikelgruppen
+   Seit 23.12.2026 gibt es nur noch eine „Mögen wir nicht“-Liste, sie liegt unter patrick|… */
 const SPEICHER = "bergliacht-kochen", SCHLUESSEL = "bergliacht-kochen-schluessel", ICH = "bergliacht-kochen-person";
 const PERSONEN = [{ id: "patrick", name: "Patrick", kurz: "P", farbe: "p-fels" }, { id: "emma", name: "Emma", kurz: "E", farbe: "p-ton" }];
-const TEILE = ["liste", "speisen", "plan", "artikel", "nicht", "bereit"];
+const TEILE = ["liste", "speisen", "plan", "artikel", "nicht", "bereit", "zuhause", "ordnung"];
 const TAG = 864e5;
 
 let daten = leer(), zugang = null, sha = null, offen = false, aenderungen = 0, gestartet = false, ich = "patrick";
 function leer() { return Object.fromEntries(TEILE.map((t) => [t, {}])); }
-function normiere(s) { const n = leer(); for (const t of TEILE) if (s && s[t] && typeof s[t] === "object") n[t] = s[t]; return n; }
+/* Unbekannte Teile bleiben erhalten, falls ein anderes Handy schon eine neuere Fassung hat */
+function normiere(s) { const n = leer(); for (const t of Object.keys(s || {})) if (s[t] && typeof s[t] === "object") n[t] = s[t]; return n; }
 function sichereLokal() { try { localStorage.setItem(SPEICHER, JSON.stringify({ daten, sha, offen })); } catch (e) {} }
 function ladeLokal() { try { const c = JSON.parse(localStorage.getItem(SPEICHER)); if (c && c.daten) { daten = normiere(c.daten); sha = c.sha || null; offen = !!c.offen; return true; } } catch (e) {} return false; }
 
@@ -27,8 +31,8 @@ const hole = (teil, id) => { const v = daten[teil][id]; return v && !v.x ? { id,
 
 function fuehreZusammen(a, b) {
     const n = leer(), grenze = Date.now() - 90 * TAG;
-    for (const t of TEILE) for (const id of new Set([...Object.keys(a[t]), ...Object.keys(b[t])])) {
-        const v = a[t][id], w = b[t][id], s = !v ? w : !w ? v : (w.u || 0) > (v.u || 0) ? w : v;
+    for (const t of new Set([...Object.keys(a), ...Object.keys(b)])) for (const id of new Set([...Object.keys(a[t] || {}), ...Object.keys(b[t] || {})])) {
+        n[t] ||= {}; const v = (a[t] || {})[id], w = (b[t] || {})[id], s = !v ? w : !w ? v : (w.u || 0) > (v.u || 0) ? w : v;
         if (!(s.x && s.u < grenze)) n[t][id] = s;
     }
     return n;
@@ -49,7 +53,10 @@ async function holeStand() {
     if (!r) { sha = null; return; }
     if (r.sha === sha) return;
     const fern = normiere(JSON.parse(b64aus(r.content) || "{}"));
-    daten = fuehreZusammen(daten, fern); sha = r.sha; sichereLokal(); neuGezeichnet();
+    daten = fuehreZusammen(daten, fern); sha = r.sha;
+    /* Fehlt drüben etwas (z. B. weil ein Handy mit alter Fassung gespeichert hat), wieder hochladen */
+    if (Object.keys(daten).some((t) => Object.keys(daten[t]).some((id) => (daten[t][id].u || 0) > (((fern[t] || {})[id] || {}).u || 0)))) offen = true;
+    sichereLokal(); neuGezeichnet();
 }
 async function gleicheAb() {
     if (!offen) return holeStand();
@@ -76,7 +83,13 @@ async function sync() {
     } finally { laeuft = false; }
 }
 addEventListener("online", sync);
-document.addEventListener("visibilitychange", () => { if (gestartet) sync(); });
+document.addEventListener("visibilitychange", () => { if (gestartet) { sync(); if (document.visibilityState === "visible") pruefeFassung(); } });
+/* Gibt es eine neue Fassung der App, beim Zurückkehren neu laden, aber nie mitten in einer Eingabe */
+const FASSUNG = document.currentScript.src.split("?v=")[1] || "";
+async function pruefeFassung() {
+    if (!zugang || !FASSUNG) return;
+    try { const m = (await (await fetch("index.html", { cache: "no-store" })).text()).match(/speicher\.js\?v=(\w+)/); if (m && m[1] !== FASSUNG && !offen && !stapel.length && !suchtext) location.reload(); } catch (e) {}
+}
 setInterval(() => { if (gestartet && document.visibilityState === "visible") sync(); }, 20000);
 
 /* ---------- Fotos: im Gerät (IndexedDB) und als fotos/<id>.jpg im Daten-Repo ---------- */
