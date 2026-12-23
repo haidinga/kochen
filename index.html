@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kochen · Bergliacht</title>
+<meta name="claude:search" content="Handy-App für Einkaufsliste und Rezepte im Bergliacht-Stil. Artikel als Kacheln antippen und abhaken wie bei Bring, eigene Speisen mit Foto und Rezept anlegen, einen Wochenplan füllen und die Zutaten auf die Liste setzen. Rezeptvorschläge lassen Zutaten weg, die eine von zwei Personen nicht mag.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2c2620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kochen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body class="fest">
+<section class="schloss" id="schloss" aria-label="Anmeldung"></section>
+<header class="kopf">
+    <div class="kopf__leiste">
+        <button class="stand" id="stand" data-a="sync" role="status"></button>
+        <div class="logo" role="img" aria-label="Bergliacht"></div>
+        <button class="ich" id="ich" data-a="einstellungen" aria-label="Einstellungen"></button>
+    </div>
+    <h1 id="titel"></h1>
+    <p id="untertitel"></p>
+</header>
+<main class="haupt" id="ansicht"></main>
+<nav class="nav" id="nav" aria-label="Bereiche"></nav>
+<div id="boegen"></div>
+<div class="meldung" id="meldung" role="status"><span></span><button hidden>Rückgängig</button></div>
+<script src="symbole.js"></script>
+<script src="artikel.js"></script>
+<script src="rezepte.js"></script>
+<script src="speicher.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
