@@ -4,7 +4,8 @@
    liste   { "<artikel klein>": { n, m: [{ m, e }], notiz, aus: [Speisen], da: 1 | 0 } }
    speisen { id: { n, p, min, icon, zut: [{ m, e, a }], text, foto, von } }
    plan    { id: { d: "2026-12-23", s: speiseId, p, l: 1 = Zutaten schon auf der Liste } }
-   artikel { id: { n, k } }        eigene Artikel
+   artikel { id: { n, k, i } }     eigene Artikel (k = Bereich, i = Symbol, leer = Anfangsbuchstabe)
+   weg     { "<artikel klein>": { n } }        gelöschte Standardartikel, kommen beim erneuten Eintippen zurück
    nicht   { "patrick|Champignons": { v: 1 | 0 } }
    bereit  { patrick: { v: 1 } }   Liste „Mögen wir nicht“ einmal ausgefüllt
    zuhause { "<artikel klein>": { n } }        haben wir daheim, steht dann nie gleichzeitig auf der Liste
@@ -12,7 +13,7 @@
    Seit 23.12.2026 gibt es nur noch eine „Mögen wir nicht“-Liste, sie liegt unter patrick|… */
 const SPEICHER = "bergliacht-kochen", SCHLUESSEL = "bergliacht-kochen-schluessel", ICH = "bergliacht-kochen-person";
 const PERSONEN = [{ id: "patrick", name: "Patrick", kurz: "P", farbe: "p-fels" }, { id: "emma", name: "Emma", kurz: "E", farbe: "p-ton" }];
-const TEILE = ["liste", "speisen", "plan", "artikel", "nicht", "bereit", "zuhause", "ordnung"];
+const TEILE = ["liste", "speisen", "plan", "artikel", "nicht", "bereit", "zuhause", "ordnung", "weg"];
 const TAG = 864e5;
 
 let daten = leer(), zugang = null, sha = null, offen = false, aenderungen = 0, gestartet = false, ich = "patrick";

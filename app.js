@@ -11,16 +11,21 @@ function baueArtikel() {
     artikel = new Map();
     for (const k of KATEGORIEN) for (const z of k.artikel.trim().split("\n").filter(Boolean)) {
         const [, m, rest] = z.match(/^([*-]*)(.*)$/), [n, icon, such = ""] = rest.split("|");
+        if (hole("weg", kl(n))) continue;
         artikel.set(kl(n), { n, icon, such: such.split(" ").filter(Boolean), k: k.id, grund: m.includes("*"), nichtWaehlbar: m.includes("-") });
     }
-    for (const a of alle("artikel")) artikel.set(kl(a.n), { n: a.n, icon: "", such: [], k: a.k, eigenId: a.id });
+    for (const a of alle("artikel")) artikel.set(kl(a.n), { n: a.n, icon: a.i || "", such: [], k: a.k, eigenId: a.id });
+}
+/* Alle Symbole der Standardartikel und Bereiche, zur Auswahl für eigene Artikel */
+function symbolWahl() {
+    return symbolWahl.l ||= [...new Set(KATEGORIEN.flatMap((k) => [k.icon, ...k.artikel.trim().split("\n").filter(Boolean).map((z) => z.replace(/^[*-]*/, "").split("|")[1])]))].filter((i) => i && document.getElementById(i));
 }
 const gruppen = () => { const o = (hole("ordnung", "gruppen") || {}).v || [], r = (k) => { const i = o.indexOf(k.id); return i < 0 ? 99 : i; }; return [...KATEGORIEN].sort((a, b) => r(a) - r(b) || KATEGORIEN.indexOf(a) - KATEGORIEN.indexOf(b)); };
 const nachGruppen = (l) => gruppen().map((k) => [k, l.filter((e) => kat(art(e.n).k).id === k.id).sort((a, b) => a.n.localeCompare(b.n, "de"))]).filter(([, x]) => x.length);
 const daheim = (n) => !!hole("zuhause", kl(art(n).n));
 const kat = (id) => KATEGORIEN.find((k) => k.id === id) || KATEGORIEN[KATEGORIEN.length - 1];
 const art = (n) => artikel.get(kl(n)) || { n, icon: "", such: [], k: "eigene" };
-function sorgeFuerArtikel(n) { n = n.trim(); if (!artikel.has(kl(n))) { setze("artikel", neueId(), { n, k: "eigene" }); baueArtikel(); } return art(n).n; }
+function sorgeFuerArtikel(n) { n = n.trim(); if (hole("weg", kl(n))) { loesche("weg", kl(n)); baueArtikel(); } if (!artikel.has(kl(n))) { setze("artikel", neueId(), { n, k: "eigene" }); baueArtikel(); } return art(n).n; }
 function sucheArtikel(t) {
     t = kl(t); if (!t) return [];
     const rang = (a) => { const n = kl(a.n); return n === t ? 0 : a.such.includes(t) ? 1 : n.startsWith(t) ? 2 : a.such.some((s) => s.startsWith(t)) ? 3 : n.includes(t) ? 4 : 9; };
@@ -108,7 +113,7 @@ function neuGezeichnet() { if (!gestartet) return; baueArtikel(); zeichne(); }
 const zeichen = (a) => a.icon ? sym(a.icon) : `<i>${esc([...a.n][0].toUpperCase())}</i>`;
 function kachel(n, e) {
     const a = art(n), an = e && e.da, t = e ? listenText(e) : "";
-    return `<div class="kachel ${an ? "" : "kachel--aus"} ${kat(a.k).farbe}"><button class="kachel__an" lang="de" data-a="${an ? "abhaken" : "drauf"}" data-n="${esc(a.n)}" aria-label="${esc(a.n)}${t && an ? ", " + esc(t) : ""}, ${an ? "abhaken" : "auf die Liste"}">${zeichen(a)}<b>${esc(a.n)}</b>${an && t ? `<small>${esc(t)}</small>` : !an && daheim(a.n) ? "<small>daheim</small>" : ""}</button>${an ? `<button class="kachel__mehr" data-a="artikel" data-n="${esc(a.n)}" aria-label="${esc(a.n)}: Menge und Notiz">${sym("ui_dots")}</button>` : ""}</div>`;
+    return `<div class="kachel ${an ? "" : "kachel--aus"} ${kat(a.k).farbe}"><button class="kachel__an" lang="de" data-a="${an ? "abhaken" : "drauf"}" data-n="${esc(a.n)}" aria-label="${esc(a.n)}${t && an ? ", " + esc(t) : ""}, ${an ? "abhaken" : "auf die Liste"}">${zeichen(a)}<b>${esc(a.n)}</b>${an && t ? `<small>${esc(t)}</small>` : !an && daheim(a.n) ? "<small>daheim</small>" : ""}</button>${an || a.eigenId ? `<button class="kachel__mehr" data-a="artikel" data-n="${esc(a.n)}" aria-label="${esc(a.n)}: ${an ? "Menge und Notiz" : "bearbeiten"}">${sym("ui_dots")}</button>` : ""}</div>`;
 }
 function zeichneListe() {
     const z = $("#liste"); $("[data-a=suche-leeren]").hidden = !suchtext; $("[data-a=ansage]").hidden = !!suchtext;
@@ -221,10 +226,16 @@ function aufDieListe(n, m = [], notiz = "", aus = []) {
 }
 
 /* Artikel: Menge und Notiz */
-function zeigeArtikel(n) {
-    const k = kl(n), e = hole("liste", k); if (!e) return; const a = art(n);
-    const b = oeffne(`${kopfzeile(a.n)}<div class="bogen__inhalt"><label class="titel" for="art-menge">Menge oder Notiz</label><input class="feld" id="art-menge" value="${esc(listenText(e))}" placeholder="z. B. 500 g, Bio" autocomplete="off" enterkeyhint="done"><div class="chips chips--um" style="margin-top:.7rem">${["1 Stk", "2 Stk", "250 g", "500 g", "1 kg", "1 l", "1 Pkg", "Bio", "Aktion"].map((t) => `<button class="chip" data-a="menge-chip" data-n="${t}">${t}</button>`).join("")}</div>${e.aus && e.aus.length ? `<p class="hinweis" style="margin-top:1rem">Für ${esc(e.aus.join(", "))}</p>` : ""}${a.eigenId ? `<label class="titel" for="art-kat">Bereich</label><select class="feld" id="art-kat">${KATEGORIEN.map((c) => `<option value="${c.id}" ${c.id === a.k ? "selected" : ""}>${c.name}</option>`).join("")}</select><button class="btn btn--text rot" style="margin-top:.6rem" data-a="eigen-weg" data-id="${a.eigenId}" data-n="${esc(a.n)}">Eigenen Artikel löschen</button>` : ""}</div><div class="bogen__fuss"><button class="btn btn--linie" style="color:var(--rot)" data-a="liste-weg" data-n="${esc(a.n)}">${sym("ui_trash")}Nicht kaufen</button><button class="btn btn--voll" data-a="artikel-ok" data-n="${esc(a.n)}">Fertig</button></div>`, { name: a.n });
-    $("#art-menge", b.b).addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("[data-a=artikel-ok]", b.b).click(); });
+function zeigeArtikel(n, neu) {
+    const k = kl(n), e = hole("liste", k), a = art(n), auf = !!(e && e.da);
+    if (!auf && !artikel.has(k)) return;
+    const symbole = a.eigenId ? `<label class="titel">Symbol</label><div class="symbole"><button class="symbolwahl" data-a="symbol-wahl" data-i="" aria-pressed="${!a.icon}" aria-label="Anfangsbuchstabe"><i>${esc([...a.n][0].toUpperCase())}</i></button>${symbolWahl().map((i) => `<button class="symbolwahl" data-a="symbol-wahl" data-i="${i}" aria-pressed="${i === a.icon}" aria-label="${i}">${sym(i)}</button>`).join("")}</div>` : "";
+    const b = oeffne(`${kopfzeile(a.n, neu ? "Neuer eigener Artikel, steht auf der Liste" : a.eigenId ? "Eigener Artikel" : kat(a.k).name)}<div class="bogen__inhalt">`
+        + (auf ? `<label class="titel" for="art-menge">Menge oder Notiz</label><input class="feld" id="art-menge" value="${esc(listenText(e))}" placeholder="z. B. 500 g, Bio" autocomplete="off" enterkeyhint="done"><div class="chips chips--um" style="margin-top:.7rem">${["1 Stk", "2 Stk", "250 g", "500 g", "1 kg", "1 l", "1 Pkg", "Bio", "Aktion"].map((t) => `<button class="chip" data-a="menge-chip" data-n="${t}">${t}</button>`).join("")}</div>${e.aus && e.aus.length ? `<p class="hinweis" style="margin-top:1rem">Für ${esc(e.aus.join(", "))}</p>` : ""}` : "")
+        + (a.eigenId ? `<label class="titel" for="art-kat">Bereich</label><select class="feld" id="art-kat">${gruppen().map((c) => `<option value="${c.id}" ${c.id === a.k ? "selected" : ""}>${c.name}</option>`).join("")}</select>${symbole}` : "")
+        + `<button class="btn btn--text rot" style="margin-top:1rem" data-a="artikel-weg" data-n="${esc(a.n)}">${sym("ui_trash")}Artikel ganz löschen</button><p class="hinweis">${a.eigenId ? "Verschwindet aus „Eigene Artikel“, von der Einkaufsliste und aus „Zuhause“." : "Verschwindet aus „Alle Artikel“. Zurückholen in den Einstellungen oder einfach wieder eintippen."}</p></div>`
+        + `<div class="bogen__fuss">${auf ? `<button class="btn btn--linie" style="color:var(--rot)" data-a="liste-weg" data-n="${esc(a.n)}">${sym("ui_trash")}Nicht kaufen</button>` : `<button class="btn btn--linie" data-a="drauf-zu" data-n="${esc(a.n)}">${sym("ui_basket")}Auf die Liste</button>`}<button class="btn btn--voll" data-a="artikel-ok" data-n="${esc(a.n)}">Fertig</button></div>`, { name: a.n });
+    const f = $("#art-menge", b.b); if (f) f.addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("[data-a=artikel-ok]", b.b).click(); });
 }
 function liesMengenfeld(t) { const m = [], r = []; for (const x of t.split(/\s*(?:\+|,(?=\s|$))\s*/)) { const g = liesMenge(x); if (g) m.push(g); else if (x.trim()) r.push(x.trim()); } return { m: addiere([], m), notiz: r.join(", ") }; }
 
@@ -288,7 +299,7 @@ document.addEventListener("pointerdown", (ev) => {
     g.addEventListener("pointermove", zieh); g.addEventListener("pointerup", ende, { once: true }); g.addEventListener("pointercancel", ende, { once: true });
 });
 function zeigeEinstellungen() {
-    oeffne(`${kopfzeile(person(ich).name, zugang ? "Angemeldet" : "Entwurf, gespeichert nur auf diesem Gerät")}<div class="bogen__inhalt"><button class="haken" data-a="nicht">${sym("ui_filter")}<span>Mögen wir nicht<br><small>${nichtListe().length || "Keine"} ${nichtListe().length === 1 ? "Zutat" : "Zutaten"}</small></span>${sym("ui_right")}</button><button class="haken" data-a="ordnung">${sym("ui_sort")}<span>Reihenfolge der Artikelgruppen<br><small>So wie die Abteilungen in eurem Geschäft</small></span>${sym("ui_right")}</button><button class="haken" data-a="abmelden">${sym("ui_logout")}<span>${zugang ? "Abmelden" : "Person wechseln"}</span></button>${zugang ? "" : `<button class="haken" data-a="entwurf-neu">${sym("ui_trash")}<span>Entwurf zurücksetzen<br><small>Beispieldaten neu laden</small></span></button>`}</div>`, { name: "Einstellungen" });
+    oeffne(`${kopfzeile(person(ich).name, zugang ? "Angemeldet" : "Entwurf, gespeichert nur auf diesem Gerät")}<div class="bogen__inhalt"><button class="haken" data-a="nicht">${sym("ui_filter")}<span>Mögen wir nicht<br><small>${nichtListe().length || "Keine"} ${nichtListe().length === 1 ? "Zutat" : "Zutaten"}</small></span>${sym("ui_right")}</button><button class="haken" data-a="ordnung">${sym("ui_sort")}<span>Reihenfolge der Artikelgruppen<br><small>So wie die Abteilungen in eurem Geschäft</small></span>${sym("ui_right")}</button>${alle("weg").length ? `<button class="haken" data-a="weg-liste">${sym("ui_trash")}<span>Gelöschte Artikel<br><small>${alle("weg").length} ${alle("weg").length === 1 ? "Artikel" : "Artikel"}, antippen zum Zurückholen</small></span>${sym("ui_right")}</button>` : ""}<button class="haken" data-a="abmelden">${sym("ui_logout")}<span>${zugang ? "Abmelden" : "Person wechseln"}</span></button>${zugang ? "" : `<button class="haken" data-a="entwurf-neu">${sym("ui_trash")}<span>Entwurf zurücksetzen<br><small>Beispieldaten neu laden</small></span></button>`}</div>`, { name: "Einstellungen" });
 }
 
 /* Meldung mit Rückgängig */
@@ -307,7 +318,7 @@ const TUN = {
     falten(b) { gefaltet = gefaltet === b.dataset.id ? "" : b.dataset.id; ansicht === "zuhause" ? zeichneHeim() : zeichneListe(); },
     "suche-leeren"() { suchtext = ""; $("#suche").value = ""; zeichneListe(); $("#suche").focus(); },
     drauf(b) { const war = daheim(b.dataset.n), k = kl(b.dataset.n), z1 = sichere("liste", k), z2 = sichere("zuhause", k), s = suchtext ? liesEingabe(suchtext) : { m: [] }; aufDieListe(b.dataset.n, s.m); if (suchtext) { suchtext = ""; $("#suche").value = ""; } kopf(); zeichneListe(); if (war) meldung(`${b.dataset.n} war als daheim eingetragen`, () => { z1(); z2(); }); },
-    eigener() { const s = liesEingabe(suchtext); aufDieListe(s.n, s.m); suchtext = ""; $("#suche").value = ""; kopf(); zeichneListe(); meldung(`${art(s.n).n} ist jetzt ein eigener Artikel`); },
+    eigener() { const s = liesEingabe(suchtext); aufDieListe(s.n, s.m); suchtext = ""; $("#suche").value = ""; kopf(); zeichneListe(); zeigeArtikel(art(s.n).n, true); },
     abhaken(b) { const n = b.dataset.n, k = kl(n), z1 = sichere("liste", k), z2 = sichere("zuhause", k), z = () => { z1(); z2(); }; nachHause(n); b.parentElement.classList.add("weg"); setTimeout(() => { kopf(); if (ansicht === "einkauf") zeichneListe(); }, 200); meldung(`${n} ist jetzt zuhause`, z); },
     "liste-weg"(b) { const n = b.dataset.n, z = sichere("liste", kl(n)); loesche("liste", kl(n)); schliesse(); zeichne(); meldung(`${n} gelöscht`, z); },
     "heim-leeren"() { suchtext = ""; $("#heimsuche").value = ""; zeichneHeim(); $("#heimsuche").focus(); },
@@ -328,7 +339,23 @@ const TUN = {
     "menue-bearbeiten"(b) { schliesse(); bearbeite(b.dataset.id); },
     artikel(b) { zeigeArtikel(b.dataset.n); },
     "menge-chip"(b) { const f = $("#art-menge"), alt = liesMengenfeld(f.value), neu = liesMengenfeld(b.dataset.n); f.value = listenText(neu.m.length ? { m: neu.m, notiz: alt.notiz } : { m: alt.m, notiz: [...new Set([...alt.notiz.split(", ").filter(Boolean), neu.notiz])].join(", ") }); },
-    "artikel-ok"(b) { const a = art(b.dataset.n), k = $("#art-kat"), t = $("#art-menge").value, e = hole("liste", kl(a.n)); if (k && k.value !== a.k) { setze("artikel", a.eigenId, { k: k.value }); baueArtikel(); } if (e && t !== listenText(e)) setze("liste", kl(a.n), liesMengenfeld(t)); schliesse(); zeichne(); },
+    "artikel-ok"(b) {
+        const a = art(b.dataset.n), bo = oben().b, k = $("#art-kat", bo), s = $("[data-a=symbol-wahl][aria-pressed=true]", bo), f = $("#art-menge", bo), e = hole("liste", kl(a.n));
+        if (a.eigenId) { const w = {}; if (k && k.value !== a.k) w.k = k.value; if (s && s.dataset.i !== a.icon) w.i = s.dataset.i; if (Object.keys(w).length) { setze("artikel", a.eigenId, w); baueArtikel(); } }
+        if (f && e && f.value !== listenText(e)) setze("liste", kl(a.n), liesMengenfeld(f.value));
+        schliesse(); zeichne();
+    },
+    "symbol-wahl"(b) { for (const x of b.parentElement.children) x.setAttribute("aria-pressed", x === b); },
+    "drauf-zu"(b) { schliesse(); TUN.drauf(b); },
+    /* Ganz löschen: eigene Artikel verschwinden, Standardartikel werden ausgeblendet (Einstellungen → Gelöschte Artikel) */
+    "artikel-weg"(b) {
+        const a = art(b.dataset.n), k = kl(a.n), zurueck = [a.eigenId ? sichere("artikel", a.eigenId) : sichere("weg", k), sichere("liste", k), sichere("zuhause", k)];
+        if (a.eigenId) loesche("artikel", a.eigenId); else setze("weg", k, { n: a.n });
+        if (daten.liste[k] && !daten.liste[k].x) loesche("liste", k); if (daheim(a.n)) loesche("zuhause", k);
+        baueArtikel(); schliesse(); zeichne(); meldung(`${a.n} gelöscht`, () => zurueck.forEach((f) => f()));
+    },
+    "weg-liste"() { schliesse(); oeffne("", { name: "Gelöschte Artikel", neu: () => { const l = alle("weg").sort((a, b) => a.n.localeCompare(b.n, "de")); return `${kopfzeile("Gelöschte Artikel", "Antippen holt einen Artikel zurück")}<div class="bogen__inhalt">${l.map((w) => `<button class="haken" data-a="weg-zurueck" data-id="${esc(w.id)}" data-n="${esc(w.n)}">${sym("ui_plus")}<span>${esc(w.n)}</span></button>`).join("") || `<p class="hinweis">Keine gelöschten Artikel.</p>`}</div>`; } }); erneuere(); },
+    "weg-zurueck"(b) { loesche("weg", b.dataset.id); baueArtikel(); zeichne(); erneuere(); meldung(`${b.dataset.n} ist wieder da`); },
     "eigen-weg"(b) { const { id, n } = b.dataset; frage(`${n} löschen?`, "Der Artikel verschwindet aus der Liste und aus „Eigene Artikel“.", "Löschen", () => { loesche("artikel", id); loesche("liste", kl(n)); if (daheim(n)) loesche("zuhause", kl(n)); baueArtikel(); schliesse(); zeichne(); }); },
     speise(b) { zeigeSpeise(b.dataset.id); }, "speise-neu"() { bearbeite(null); }, "speise-bearbeiten"(b) { bearbeite(b.dataset.id); },
     personen(b) { oben().personen = Math.min(20, Math.max(1, oben().personen + +b.dataset.n)); if (oben().planId) { setze("plan", oben().planId, { p: oben().personen }); zeichne(); } erneuere(); },
@@ -371,7 +398,7 @@ document.addEventListener("change", async (ev) => { if (ev.target.id !== "sp-fot
 /* Lange drücken: Artikel öffnet Menge und Notiz, Speise das kleine Fenster. Der Klick beim Loslassen zählt danach nicht */
 let haltT, gehalten = 0;
 addEventListener("pointerdown", (ev) => {
-    const b = ev.target.closest("[data-a=abhaken], .speise-box [data-a=speise]"); clearTimeout(haltT); if (gehalten === Infinity) gehalten = 0; if (!b) return; const x = ev.clientX, y = ev.clientY;
+    const b = ev.target.closest("[data-a=abhaken], .kachel [data-a=drauf], .speise-box [data-a=speise]"); clearTimeout(haltT); if (gehalten === Infinity) gehalten = 0; if (!b) return; const x = ev.clientX, y = ev.clientY;
     haltT = setTimeout(() => { gehalten = Infinity; if (b.dataset.a === "speise") TUN["speise-menue"](b); else zeigeArtikel(b.dataset.n); }, 480);
     b.onpointermove = (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) > 10) clearTimeout(haltT); };
 });
