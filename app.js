@@ -31,7 +31,7 @@ function sucheArtikel(t) {
 const zahl = (a, b) => a.length > b.length ? zahl(b, a) : b.startsWith(a) && /^(n|en|e|er|s)?$/.test(b.slice(a.length));
 function findeGenau(n) {
     const k = kl(n), t = sucheArtikel(n), eins = (l) => l.length === 1 ? l[0] : null;
-    return t.find((a) => kl(a.n) === k) || eins(t.filter((a) => a.such.includes(k))) || (k.length > 1 && (t.find((a) => zahl(kl(a.n), k)) || eins(t.filter((a) => a.such.some((x) => zahl(x, k)))))) || null;
+    return t.find((a) => kl(a.n) === k) || eins(t.filter((a) => a.such.includes(k))) || (k.length > 1 && (t.find((a) => zahl(kl(a.n), k)) || eins(t.filter((a) => a.such.some((x) => zahl(x, k)))) || [...artikel.values()].find((a) => zahl(kl(a.n), k)))) || null;
 }
 
 /* ---------- Mengen ---------- */
@@ -91,7 +91,7 @@ function kopf() {
 function zeichne() {
     kopf(); const w = $("#ansicht");
     if (ansicht === "einkauf") {
-        if (!$("#suche")) w.innerHTML = `<form class="suche" id="suchform"><div class="suche__feld">${sym("ui_search")}<input class="feld" id="suche" placeholder="Was braucht ihr?" aria-label="Artikel suchen oder hinzufügen" autocomplete="off" enterkeyhint="done"><button type="button" class="rund" data-a="suche-leeren" aria-label="Suche leeren" hidden>${sym("ui_x")}</button></div></form><div id="liste"></div>`;
+        if (!$("#suche")) w.innerHTML = `<form class="suche" id="suchform"><div class="suche__feld">${sym("ui_search")}<input class="feld" id="suche" placeholder="Was braucht ihr?" aria-label="Artikel suchen oder hinzufügen" autocomplete="off" enterkeyhint="done"><button type="button" class="rund" data-a="suche-leeren" aria-label="Suche leeren" hidden>${sym("ui_x")}</button><button type="button" class="rund ansagen" data-a="ansage" aria-label="Einkauf ansagen">${sym("ui_mic")}</button></div></form><div id="liste"></div>`;
         zeichneListe();
     } else if (ansicht === "zuhause") {
         if (!$("#heimsuche")) w.innerHTML = `<form class="suche" id="heimform"><div class="suche__feld">${sym("ui_search")}<input class="feld" id="heimsuche" placeholder="Was habt ihr daheim?" aria-label="Artikel für Zuhause suchen" autocomplete="off" enterkeyhint="done"><button type="button" class="rund" data-a="heim-leeren" aria-label="Suche leeren" hidden>${sym("ui_x")}</button></div></form><div id="heim"></div>`;
@@ -111,7 +111,7 @@ function kachel(n, e) {
     return `<div class="kachel ${an ? "" : "kachel--aus"} ${kat(a.k).farbe}"><button class="kachel__an" lang="de" data-a="${an ? "abhaken" : "drauf"}" data-n="${esc(a.n)}" aria-label="${esc(a.n)}${t && an ? ", " + esc(t) : ""}, ${an ? "abhaken" : "auf die Liste"}">${zeichen(a)}<b>${esc(a.n)}</b>${an && t ? `<small>${esc(t)}</small>` : !an && daheim(a.n) ? "<small>daheim</small>" : ""}</button>${an ? `<button class="kachel__mehr" data-a="artikel" data-n="${esc(a.n)}" aria-label="${esc(a.n)}: Menge und Notiz">${sym("ui_dots")}</button>` : ""}</div>`;
 }
 function zeichneListe() {
-    const z = $("#liste"); $("[data-a=suche-leeren]").hidden = !suchtext;
+    const z = $("#liste"); $("[data-a=suche-leeren]").hidden = !suchtext; $("[data-a=ansage]").hidden = !!suchtext;
     if (suchtext.trim()) {
         const s = liesEingabe(suchtext), tr = sucheArtikel(s.n).slice(0, 12), genau = tr.some((a) => kl(a.n) === kl(s.n));
         z.innerHTML = `${s.m.length ? `<p class="gruppe">Menge: ${esc(listenMenge(s))}</p>` : ""}<div class="kacheln">${tr.map((a) => kachel(a.n, hole("liste", kl(a.n)))).join("")}</div>${genau || !s.n ? "" : `<button class="btn btn--linie btn--breit" style="margin-top:.9rem" data-a="eigener">${sym("ui_plus")}<span>„${esc(s.n)}“ als eigenen Artikel</span></button>`}`;
@@ -150,7 +150,7 @@ function wocheHtml() {
     const tage = [0, 1, 2, 3, 4, 5, 6].map((i) => plus(woche, i)), h = heute(), offenePlaene = tage.filter((d) => d >= h).flatMap(amTag).filter((p) => !p.l), geplant = tage.flatMap(amTag).length;
     const diff = Math.round((alsDatum(woche) - alsDatum(montag(h))) / TAG / 7), kurz = (d) => alsDatum(d).toLocaleDateString("de-AT", { day: "numeric", month: "short" });
     return `<div class="woche"><button class="rund" data-a="woche" data-n="-7" aria-label="Woche zurück">${sym("ui_left")}</button><h2>${{ 0: "Diese Woche", 1: "Nächste Woche", "-1": "Letzte Woche" }[diff] || "Woche"}<small>${kurz(tage[0])} bis ${kurz(tage[6])}</small></h2><button class="rund" data-a="woche" data-n="7" aria-label="Woche vor">${sym("ui_right")}</button></div>`
-        + tage.map((d) => { const l = amTag(d); return `<section class="tag ${d < h ? "vorbei" : d === h ? "heute" : ""}"><div class="tag__datum">${WT[alsDatum(d).getDay()]}<b>${alsDatum(d).getDate()}</b></div><div>${l.map((p) => { const s = speise(p.s); return `<button class="plan" data-a="plan" data-id="${p.id}"><span class="bild ${farbe(s)}">${s.foto ? `<img data-foto="${esc(s.foto)}" alt="">` : sym(s.icon || "ui_pot")}</span><span><b>${esc(s.n)}</b><small>${p.p} ${p.p === 1 ? "Person" : "Personen"}${p.l ? ", Zutaten auf der Liste" : ""}</small></span></button>`; }).join("") || `<span class="tag__leer">Noch nichts geplant</span>`}</div><button class="rund" data-a="plan-neu" data-d="${d}" aria-label="Speise für ${esc(lang(d))} wählen">${sym("ui_plus")}</button></section>`; }).join("")
+        + tage.map((d) => { const l = amTag(d); return `<section class="tag ${d < h ? "vorbei" : d === h ? "heute" : ""}"><div class="tag__datum">${WT[alsDatum(d).getDay()]}<b>${alsDatum(d).getDate()}</b></div><div>${l.map((p) => { const s = speise(p.s); return `<div class="wisch"><button class="wisch__weg" data-a="plan-weg" data-id="${p.id}" tabindex="-1" aria-label="${esc(s.n)} aus dem Plan löschen">${sym("ui_trash")}<span>Löschen</span></button><button class="plan" data-a="plan" data-id="${p.id}"><span class="bild ${farbe(s)}">${s.foto ? `<img data-foto="${esc(s.foto)}" alt="">` : sym(s.icon || "ui_pot")}</span><span><b>${esc(s.n)}</b><small>${p.p} ${p.p === 1 ? "Person" : "Personen"}${p.l ? ", Zutaten auf der Liste" : ""}</small></span></button></div>`; }).join("") || `<span class="tag__leer">Noch nichts geplant</span>`}</div><button class="rund" data-a="plan-neu" data-d="${d}" aria-label="Speise für ${esc(lang(d))} wählen">${sym("ui_plus")}</button></section>`; }).join("")
         + `<div class="fuss"><button class="btn btn--voll btn--breit" data-a="woche-liste" ${offenePlaene.length ? "" : "disabled"}>${sym("ui_basket")}Zutaten auf die Einkaufsliste</button>${geplant && !offenePlaene.length ? `<p class="hinweis">Für die geplanten Speisen ab heute steht alles schon auf der Liste.</p>` : ""}</div>`;
 }
 const FILTER = [["alle", "Alle"], ["schnell", "Bis 30 Min."], ["veggie", "Ohne Fleisch"], ["fleisch", "Mit Fleisch"], ["fisch", "Fisch"], ["suess", "Süß"]];
@@ -169,13 +169,15 @@ function ideenHtml() {
    Bögen: Stapel offener Dialoge
 ========================================================== */
 const stapel = [];
-function oeffne(html, { ganz = false, name = "", neu, ...rest } = {}) {
+function oeffne(html, { ganz = false, name = "", neu, klein, ...rest } = {}) {
     $("#meldung").classList.remove("auf");
     const s = document.createElement("div"); s.className = "schleier"; const b = document.createElement("section");
-    b.className = "bogen" + (ganz ? " ganz" : ""); b.tabIndex = -1; b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", name);
-    $("#boegen").append(s, b); const e = { s, b, zurueck: document.activeElement, neu, ...rest }; stapel.push(e); b.innerHTML = html; ladeBilder(b);
+    b.className = "bogen" + (ganz ? " ganz" : klein ? " klein" : ""); if (klein) s.classList.add("hell"); b.tabIndex = -1; b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", name);
+    $("#boegen").append(s, b); const e = { s, b, zurueck: document.activeElement, neu, ...rest }; stapel.push(e); b.innerHTML = html; ladeBilder(b); if (klein) stelleHin(b, klein);
     s.addEventListener("click", () => { if (!e.fest) schliesse(); }); document.body.classList.add("fest"); b.offsetWidth; s.classList.add("auf"); b.classList.add("auf"); b.focus({ preventScroll: true }); return e;
 }
+/* Kleines Fenster neben dem gedrückten Element, immer ganz im Bild */
+function stelleHin(b, r) { const x = Math.max(12, Math.min(r.left + r.width / 2 - b.offsetWidth / 2, innerWidth - b.offsetWidth - 12)), y = Math.max(80, Math.min(r.top + r.height * .3, innerHeight - b.offsetHeight - 110)); b.style.left = x + "px"; b.style.top = y + "px"; }
 function schliesse(alleZu) { do { const e = stapel.pop(); if (!e) break; e.s.classList.remove("auf"); e.b.classList.remove("auf"); setTimeout(() => { e.s.remove(); e.b.remove(); }, 300); if (e.zu) e.zu(); if (e.zurueck && e.zurueck.isConnected) e.zurueck.focus({ preventScroll: true }); } while (alleZu && stapel.length); if (!stapel.length) document.body.classList.remove("fest"); }
 const oben = () => stapel[stapel.length - 1];
 function erneuere() { const e = oben(); if (!e || !e.neu) return; const y = $(".bogen__inhalt", e.b)?.scrollTop; e.b.innerHTML = e.neu(); if (y) $(".bogen__inhalt", e.b).scrollTop = y; ladeBilder(e.b); }
@@ -317,7 +319,12 @@ const TUN = {
     "gruppe-um"(b) { verschiebe(b.dataset.id, +b.dataset.n); const x = $(`[data-a="gruppe-um"][data-id="${b.dataset.id}"][data-n="${b.dataset.n}"]`, oben().b); if (x) x.focus(); },
     "ordnung-standard"() { loesche("ordnung", "gruppen"); erneuere(); },
     favorit(b) { const s = hole("speisen", b.dataset.id); setze("speisen", s.id, { fav: s.fav ? 0 : 1 }); if (oben() && oben().neu) erneuere(); zeichne(); meldung(s.fav ? `${s.n} ist kein Favorit mehr` : `${s.n} ist jetzt ein Favorit`); },
-    "speise-menue"(b) { const s = hole("speisen", b.dataset.id); oeffne(`${kopfzeile(s.n)}<div class="bogen__inhalt"><button class="haken" data-a="menue-bearbeiten" data-id="${s.id}">${sym("ui_edit")}<span>Bearbeiten</span></button><button class="haken" data-a="speise-weg" data-id="${s.id}" style="color:var(--rot)">${sym("ui_trash")}<span>Löschen</span></button></div>`, { name: s.n }); },
+    "speise-menue"(b) { const s = hole("speisen", b.dataset.id); oeffne(`<h2 lang="de">${esc(s.n)}</h2><button class="haken" data-a="menue-bearbeiten" data-id="${s.id}">${sym("ui_edit")}<span>Bearbeiten</span></button><button class="haken rot" data-a="speise-direkt-weg" data-id="${s.id}">${sym("ui_trash")}<span>Löschen</span></button>`, { name: s.n, klein: b.closest(".speise-box").getBoundingClientRect() }); },
+    "speise-direkt-weg"(b) { const id = b.dataset.id, s = hole("speisen", id), weg = [["speisen", id], ...alle("plan").filter((p) => p.s === id).map((p) => ["plan", p.id])], z = weg.map(([t, i]) => sichere(t, i)); for (const [t, i] of weg) loesche(t, i); schliesse(); zeichne(); meldung(`${s.n} gelöscht`, () => z.forEach((f) => f())); },
+    ansage: zeigeAnsage, "ansage-hoeren"() { oben().hoeren(); },
+    "ansage-an"(b) { const e = oben(), w = e.wahl.get(b.dataset.n) || {}; e.wahl.set(b.dataset.n, { ...w, aus: !w.aus }); e.liste(); },
+    "ansage-statt"(b) { const e = oben(); e.wahl.set(b.dataset.n, { n: b.dataset.id, ersetzt: true }); e.liste(); },
+    "ansage-ok"() { const l = oben().posten().filter((p) => !p.aus); for (const p of l) aufDieListe(p.n, p.m, p.notiz); schliesse(); zeichne(); meldung(l.length === 1 ? `${l[0].n} steht auf der Einkaufsliste` : `${l.length} Artikel auf die Einkaufsliste gesetzt`); },
     "menue-bearbeiten"(b) { schliesse(); bearbeite(b.dataset.id); },
     artikel(b) { zeigeArtikel(b.dataset.n); },
     "menge-chip"(b) { const f = $("#art-menge"), alt = liesMengenfeld(f.value), neu = liesMengenfeld(b.dataset.n); f.value = listenText(neu.m.length ? { m: neu.m, notiz: alt.notiz } : { m: alt.m, notiz: [...new Set([...alt.notiz.split(", ").filter(Boolean), neu.notiz])].join(", ") }); },
@@ -361,9 +368,29 @@ document.addEventListener("input", (ev) => {
     }
 });
 document.addEventListener("change", async (ev) => { if (ev.target.id !== "sp-foto" || !ev.target.files[0]) return; const e = oben(); try { e.w.foto = await merkeFoto(await verkleinere(ev.target.files[0])); if (oben() === e) erneuere(); } catch (f) { meldung("Dieses Bild lässt sich nicht öffnen."); } });
-/* Lange drücken öffnet Menge und Notiz */
-let haltT, gehalten = 0; addEventListener("pointerdown", (ev) => { const b = ev.target.closest("[data-a=abhaken]"); clearTimeout(haltT); if (b) haltT = setTimeout(() => { zeigeArtikel(b.dataset.n); gehalten = Date.now() + 700; }, 480); }); for (const t of ["pointerup", "pointercancel", "scroll"]) addEventListener(t, () => clearTimeout(haltT), true);
-document.addEventListener("contextmenu", (ev) => { if (ev.target.closest(".kachel")) ev.preventDefault(); });
+/* Lange drücken: Artikel öffnet Menge und Notiz, Speise das kleine Fenster. Der Klick beim Loslassen zählt danach nicht */
+let haltT, gehalten = 0;
+addEventListener("pointerdown", (ev) => {
+    const b = ev.target.closest("[data-a=abhaken], .speise-box [data-a=speise]"); clearTimeout(haltT); if (gehalten === Infinity) gehalten = 0; if (!b) return; const x = ev.clientX, y = ev.clientY;
+    haltT = setTimeout(() => { gehalten = Infinity; if (b.dataset.a === "speise") TUN["speise-menue"](b); else zeigeArtikel(b.dataset.n); }, 480);
+    b.onpointermove = (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) > 10) clearTimeout(haltT); };
+});
+for (const t of ["pointerup", "pointercancel", "scroll"]) addEventListener(t, (ev) => { clearTimeout(haltT); if (gehalten === Infinity && ev.type !== "scroll") gehalten = Date.now() + 350; }, true);
+document.addEventListener("contextmenu", (ev) => { if (ev.target.closest(".kachel, .speise-box, .wisch")) ev.preventDefault(); });
+/* Wochenplan: nach links wischen zeigt „Löschen“, weit wischen löscht sofort */
+let offenerWisch = null; const zuWisch = () => { if (offenerWisch) { offenerWisch.style.transform = ""; offenerWisch.parentElement.classList.remove("offen"); offenerWisch = null; } };
+document.addEventListener("pointerdown", (ev) => {
+    if (offenerWisch && !ev.target.closest(".wisch__weg") && !offenerWisch.contains(ev.target)) zuWisch();
+    const p = ev.target.closest(".wisch .plan"); if (!p || ev.button) return; const w = p.parentElement, x = ev.clientX, y = ev.clientY, breit = w.offsetWidth, start = p === offenerWisch ? -88 : 0; let dx = null;
+    const zieh = (m) => { const a = m.clientX - x, b = m.clientY - y; if (dx === null) { if (Math.abs(a) < 8 || Math.abs(a) < Math.abs(b)) return; p.setPointerCapture(ev.pointerId); p.classList.add("zieht"); w.classList.add("offen"); } dx = Math.min(0, start + a); p.style.transform = `translateX(${dx}px)`; w.classList.toggle("weit", -dx > breit * .55); };
+    const ende = (m) => {
+        p.removeEventListener("pointermove", zieh); p.removeEventListener("pointerup", ende); p.removeEventListener("pointercancel", ende); p.classList.remove("zieht");
+        if (dx === null) { if (start && m.type === "pointerup") { gehalten = Date.now() + 350; zuWisch(); } return; } gehalten = Date.now() + 350;
+        if (m.type === "pointerup" && -dx > breit * .55) { p.style.transform = "translateX(-105%)"; offenerWisch = null; setTimeout(() => TUN["plan-weg"]($(".wisch__weg", w)), 180); }
+        else if (-dx > 44) { p.style.transform = "translateX(-88px)"; offenerWisch = p; } else { offenerWisch = p; zuWisch(); }
+    };
+    p.addEventListener("pointermove", zieh); p.addEventListener("pointerup", ende); p.addEventListener("pointercancel", ende);
+});
 addEventListener("scroll", () => { const s = $(".suche"); if (s) s.style.setProperty("--klebt", s.getBoundingClientRect().top <= 1 ? 1 : 0); }, { passive: true });
 
 /* ==========================================================
